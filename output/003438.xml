@@ -1,0 +1,26 @@
+<annotation>
+    <folder>output</folder>
+    <filename>003438.png</filename>
+    <path>/home/user/carla/ee267-fall25-lab0-titan-warriors/output/003438.png</path>
+    <source>
+        <database>Unknown</database>
+    </source>
+    <size>
+        <width>800</width>
+        <height>600</height>
+        <depth>3</depth>
+    </size>
+    <segmented>0</segmented>
+    <object>
+        <name>vehicle</name>
+        <pose>Unspecified</pose>
+        <truncated>0</truncated>
+        <difficult>0</difficult>
+        <bndbox>
+            <xmin>540.4257546624916</xmin>
+            <ymin>306.66214406249924</ymin>
+            <xmax>581.2764577779491</xmax>
+            <ymax>320.26150949985225</ymax>
+        </bndbox>
+    </object>
+</annotation>
