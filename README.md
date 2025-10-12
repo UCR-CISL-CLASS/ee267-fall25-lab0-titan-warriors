@@ -13,7 +13,7 @@ It includes the following components:
 - **Automatic and Manual Vehicle Control**
 - **Synchronous Simulation Mode**
 - **Object Detection & Bounding Boxes**
-- **Semantic Segmentation Visualization**
+- **Segmentation Visualization**
 - **Lab Report (PDF)**
 
 ---
