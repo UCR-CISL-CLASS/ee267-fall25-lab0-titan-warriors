@@ -1,6 +1,6 @@
 # EE267 - Lab 0: Titan Warriors
 
-**Author:** Bhargav Srikanta prasad and Thi Thi Khine  
+**Author:** Bhargav Srikanta prasad Hoskote and Thi Thi Khine  
 
 ---
 
@@ -64,7 +64,7 @@ pip install numpy opencv-python pygame matplotlib
 
 Ensure CARLA is running:
 ```bash
-./CarlaUE4.sh -quality-level=Epic
+./CarlaUE4.sh –RenderOffScreen 
 ```
 
 ---
@@ -73,36 +73,36 @@ Ensure CARLA is running:
 
 ### 1. **Manual Control**
 ```bash
-python3 manual_control.py
+python manual_control.py
 ```
 Use arrow keys or WASD to control the vehicle.
 
 ### 2. **Automatic Control**
 ```bash
-python3 automatic_control.py
+python automatic_control.py
 ```
 Vehicle drives autonomously using CARLA’s autopilot.
 
 ### 3. **Generate Traffic**
 ```bash
-python3 TrafficGenerator.py
+python TrafficGenerator.py
 ```
 
 ### 4. **Run Bounding Box Visualization**
 ```bash
-python3 BoundingBoxes.py
+python BoundingBoxes.py
 ```
 
 ### 5. **Run Semantic Segmentation**
 ```bash
-python3 Segmentation.py
+python Segmentation.py
 ```
 
 ---
 
 ## 🧾 Report
 Observations and screenshorts are in:  
-📄 **EE267 Lab 0 Report (10112025)**
+📄 **EE267 Lab 0 Report**
 
 ---
 
