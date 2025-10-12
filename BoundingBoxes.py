@@ -5,6 +5,7 @@ import time
 import queue
 import numpy as np
 import cv2
+from pascal_voc_writer import Writer
 
 client = carla.Client('localhost', 2000)
 world  = client.get_world()
@@ -33,6 +34,11 @@ world.apply_settings(settings)
 image_queue = queue.Queue()
 camera.listen(image_queue.put)
 
+for i in range(50):
+    vehicle_bp = random.choice(bp_lib.filter('vehicle'))
+    npc = world.try_spawn_actor(vehicle_bp, random.choice(spawn_points))
+    if npc:
+        npc.set_autopilot(True)
 
 def build_projection_matrix(w, h, fov, is_behind_camera=False):
     focal = w / (2.0 * np.tan(fov * np.pi / 360.0))
@@ -116,71 +122,6 @@ cv2.namedWindow('ImageWindowName', cv2.WINDOW_AUTOSIZE)
 cv2.imshow('ImageWindowName',img)
 cv2.waitKey(1)
 
-while True:
-    # Retrieve and reshape the image
-    world.tick()
-    image = image_queue.get()
-
-    img = np.reshape(np.copy(image.raw_data), (image.height, image.width, 4))
-
-    # Get the camera matrix 
-    world_2_camera = np.array(camera.get_transform().get_inverse_matrix())
-
-    for bb in bounding_box_set:
-
-        # Filter for distance from ego vehicle
-        if bb.location.distance(vehicle.get_transform().location) < 50:
-
-            # Calculate the dot product between the forward vector
-            # of the vehicle and the vector between the vehicle
-            # and the bounding box. We threshold this dot product
-            # to limit to drawing bounding boxes IN FRONT OF THE CAMERA
-            forward_vec = vehicle.get_transform().get_forward_vector()
-            ray = bb.location - vehicle.get_transform().location
-
-            if forward_vec.dot(ray) > 0:
-                # Cycle through the vertices
-                verts = [v for v in bb.get_world_vertices(carla.Transform())]
-                for edge in edges:
-                    # Join the vertices into edges
-                    p1 = get_image_point(verts[edge[0]], K, world_2_camera)
-                    p2 = get_image_point(verts[edge[1]],  K, world_2_camera)
-                    # Draw the edges into the camera output
-                    cv2.line(img, (int(p1[0]),int(p1[1])), (int(p2[0]),int(p2[1])), (0,0,255, 255), 1)
-
-    # Now draw the image into the OpenCV display window
-    cv2.imshow('ImageWindowName',img)
-    # Break the loop if the user presses the Q key
-    if cv2.waitKey(1) == ord('q'):
-        break
-
-# Close the OpenCV display window when the game loop stops
-cv2.destroyAllWindows()
-
-
-
-#add some other vehicles to our simulation
-for i in range(50):
-    vehicle_bp = random.choice(bp_lib.filter('vehicle'))
-    npc = world.try_spawn_actor(vehicle_bp, random.choice(spawn_points))
-    if npc:
-        npc.set_autopilot(True)
-
-
-# Retrieve the first image
-world.tick()
-image = image_queue.get()
-
-# Reshape the raw data into an RGB array
-img = np.reshape(np.copy(image.raw_data), (image.height, image.width, 4)) 
-
-# Display the image in an OpenCV display window
-cv2.namedWindow('ImageWindowName', cv2.WINDOW_AUTOSIZE)
-cv2.imshow('ImageWindowName',img)
-cv2.waitKey(1)
-
-
-
 def point_in_canvas(pos, img_h, img_w):
     """Return true if point is in canvas"""
     if (pos[0] >= 0) and (pos[0] < img_w) and (pos[1] >= 0) and (pos[1] < img_h):
@@ -197,6 +138,45 @@ while True:
     # Get the camera matrix 
     world_2_camera = np.array(camera.get_transform().get_inverse_matrix())
 
+    frame_path = 'output/%06d' % image.frame
+
+    # Save the image
+    image.save_to_disk(frame_path + '.png')
+
+    # Initialize the exporter
+    writer = Writer(frame_path + '.png', image_w, image_h)
+
+    for npc in world.get_actors().filter('*vehicle*'):
+        if npc.id != vehicle.id:
+            bb = npc.bounding_box
+            dist = npc.get_transform().location.distance(vehicle.get_transform().location)
+            if dist < 50:
+                forward_vec = vehicle.get_transform().get_forward_vector()
+                ray = npc.get_transform().location - vehicle.get_transform().location
+                if forward_vec.dot(ray) > 0:
+                    p1 = get_image_point(bb.location, K, world_2_camera)
+                    verts = [v for v in bb.get_world_vertices(npc.get_transform())]
+                    x_max = -10000
+                    x_min = 10000
+                    y_max = -10000
+                    y_min = 10000
+                    for vert in verts:
+                        p = get_image_point(vert, K, world_2_camera)
+                        if p[0] > x_max:
+                            x_max = p[0]
+                        if p[0] < x_min:
+                            x_min = p[0]
+                        if p[1] > y_max:
+                            y_max = p[1]
+                        if p[1] < y_min:
+                            y_min = p[1]
+
+                    # Add the object to the frame (ensure it is inside the image)
+                    if x_min > 0 and x_max < image_w and y_min > 0 and y_max < image_h: 
+                        writer.addObject('vehicle', x_min, y_min, x_max, y_max)
+
+    # Save the bounding boxes in the scene
+    writer.save(frame_path + '.xml')
 
     for npc in world.get_actors().filter('*vehicle*'):
 
@@ -244,120 +224,3 @@ while True:
     if cv2.waitKey(1) == ord('q'):
         break
 cv2.destroyAllWindows()
-
-
-
-while True:
-
-    # Retrieve and reshape the image
-    world.tick()
-    image = image_queue.get()
-
-    img = np.reshape(np.copy(image.raw_data), (image.height, image.width, 4))
-
-    # Get the camera matrix 
-    world_2_camera = np.array(camera.get_transform().get_inverse_matrix())
-
-    for npc in world.get_actors().filter('*vehicle*'):
-
-        # Filter out the ego vehicle
-        if npc.id != vehicle.id:
-
-            bb = npc.bounding_box
-            dist = npc.get_transform().location.distance(vehicle.get_transform().location)
-
-            # Filter for the vehicles within 50m
-            if dist < 50:
-
-            # Calculate the dot product between the forward vector
-            # of the vehicle and the vector between the vehicle
-            # and the other vehicle. We threshold this dot product
-            # to limit to drawing bounding boxes IN FRONT OF THE CAMERA
-                forward_vec = vehicle.get_transform().get_forward_vector()
-                ray = npc.get_transform().location - vehicle.get_transform().location
-
-                if forward_vec.dot(ray) > 0:
-                    p1 = get_image_point(bb.location, K, world_2_camera) #http://host.robots.ox.ac.uk/pascal/VOC/
-                    verts = [v for v in bb.get_world_vertices(npc.get_transform())]
-                    x_max = -10000
-                    x_min = 10000
-                    y_max = -10000
-                    y_min = 10000
-
-                    for vert in verts:
-                        p = get_image_point(vert, K, world_2_camera)
-                        # Find the rightmost vertex
-                        if p[0] > x_max:
-                            x_max = p[0]
-                        # Find the leftmost vertex
-                        if p[0] < x_min:
-                            x_min = p[0]
-                        # Find the highest vertex
-                        if p[1] > y_max:
-                            y_max = p[1]
-                        # Find the lowest  vertex
-                        if p[1] < y_min:
-                            y_min = p[1]
-
-                    cv2.line(img, (int(x_min),int(y_min)), (int(x_max),int(y_min)), (0,0,255, 255), 1)
-                    cv2.line(img, (int(x_min),int(y_max)), (int(x_max),int(y_max)), (0,0,255, 255), 1)
-                    cv2.line(img, (int(x_min),int(y_min)), (int(x_min),int(y_max)), (0,0,255, 255), 1)
-                    cv2.line(img, (int(x_max),int(y_min)), (int(x_max),int(y_max)), (0,0,255, 255), 1)
-
-
-    cv2.imshow('ImageWindowName',img)
-    if cv2.waitKey(1) == ord('q'):
-        break
-cv2.destroyAllWindows()
-
-
-from pascal_voc_writer import Writer
-
-while True:
-    # Retrieve the image
-    world.tick()
-    image = image_queue.get()
-
-    # Get the camera matrix 
-    world_2_camera = np.array(camera.get_transform().get_inverse_matrix())
-
-    frame_path = 'output/%06d' % image.frame
-
-    # Save the image
-    image.save_to_disk(frame_path + '.png')
-
-    # Initialize the exporter
-    writer = Writer(frame_path + '.png', image_w, image_h)
-
-    for npc in world.get_actors().filter('*vehicle*'):
-        if npc.id != vehicle.id:
-            bb = npc.bounding_box
-            dist = npc.get_transform().location.distance(vehicle.get_transform().location)
-            if dist < 50:
-                forward_vec = vehicle.get_transform().get_forward_vector()
-                ray = npc.get_transform().location - vehicle.get_transform().location
-                if forward_vec.dot(ray) > 0:
-                    p1 = get_image_point(bb.location, K, world_2_camera)
-                    verts = [v for v in bb.get_world_vertices(npc.get_transform())]
-                    x_max = -10000
-                    x_min = 10000
-                    y_max = -10000
-                    y_min = 10000
-                    for vert in verts:
-                        p = get_image_point(vert, K, world_2_camera)
-                        if p[0] > x_max:
-                            x_max = p[0]
-                        if p[0] < x_min:
-                            x_min = p[0]
-                        if p[1] > y_max:
-                            y_max = p[1]
-                        if p[1] < y_min:
-                            y_min = p[1]
-
-                    # Add the object to the frame (ensure it is inside the image)
-                    if x_min > 0 and x_max < image_w and y_min > 0 and y_max < image_h: 
-                        writer.addObject('vehicle', x_min, y_min, x_max, y_max)
-
-    # Save the bounding boxes in the scene
-    writer.save(frame_path + '.xml')
-
